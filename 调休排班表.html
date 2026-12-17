@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>调休排班 · 加班统计</title>
+<style>
+:root{
+  --bg:#0e1117;--panel:#161b24;--panel2:#1c2330;--line:#2a3342;
+  --text:#e6edf3;--muted:#93a1b3;--accent:#4fb3ff;
+  --head:#1c2330;--cell:#111722;
+}
+body.light{
+  --bg:#f4f5f7;--panel:#fff;--panel2:#f0f2f5;--line:#c9ced6;
+  --text:#111827;--muted:#5b6472;--accent:#1565c0;
+  --head:#e9edf3;--cell:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-size:13px}
+img{max-width:100%;height:auto}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;padding:6px 10px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:#1d5f96;border-color:#2a7fbf;color:#fff}
+button.danger{color:#fca5a5}
+button.small{padding:2px 7px;font-size:11px}
+input,select,textarea{background:#10151d;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+body.light input,body.light select,body.light textarea{background:#fff;color:#111}
+input[type=checkbox]{accent-color:var(--accent)}
+header{position:sticky;top:0;z-index:30;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;white-space:nowrap}
+header .clock{color:var(--muted);font-variant-numeric:tabular-nums}
+header .spacer{flex:1}
+main{max-width:1800px;margin:0 auto;padding:14px 16px 70px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--muted)}
+.hint{color:var(--muted);font-size:12px;line-height:1.6;margin-top:6px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;min-width:92px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+.table-wrap{overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:72vh}
+table.schedule{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px}
+table.schedule th,table.schedule td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 4px;text-align:center;white-space:nowrap}
+table.schedule thead th{position:sticky;top:0;z-index:5;background:var(--head);height:62px;min-width:66px}
+table.schedule .name-col{position:sticky;left:0;z-index:6;background:var(--head);min-width:96px;text-align:left;font-weight:700}
+table.schedule tbody .name-col{z-index:4;background:var(--panel)}
+table.schedule .sum-col{min-width:62px;background:var(--panel2);font-variant-numeric:tabular-nums}
+table.schedule thead .sum-col{z-index:5;background:var(--head)}
+table.schedule .weekend{color:#fca5a5}
+body.light table.schedule .weekend{color:#b91c1c}
+.date-main{font-weight:700}
+.date-wk{font-size:10px;color:var(--muted)}
+.note-btn{display:block;max-width:64px;margin:2px auto 0;padding:0 2px;font-size:9px;color:var(--muted);background:transparent;border:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-btn:hover{color:var(--accent)}
+.cell{display:block;width:58px;min-height:27px;margin:0 auto;border:1px solid transparent;border-radius:4px;font-size:11px;line-height:1.15;padding:2px}
+.cell small{display:block;font-size:9px;opacity:.8}
+.cell.locked{cursor:not-allowed;filter:grayscale(.4);opacity:.65}
+.cell.type-normal{background:transparent;color:var(--muted);border-color:var(--line)}
+.cell.type-off_full{background:#a16207;color:#fff}
+.cell.type-off_half{background:#ca8a04;color:#111}
+.cell.type-off_2h{background:#d97706;color:#111}
+.cell.type-off_3h{background:#b45309;color:#fff}
+.cell.type-off_custom{background:#78350f;color:#fff}
+.cell.type-leave_full{background:#0369a1;color:#fff}
+.cell.type-leave_half{background:#0284c7;color:#fff}
+.cell.type-ot{background:#b91c1c;color:#fff}
+.cell.type-custom_add{background:#7e22ce;color:#fff}
+body.light .cell.type-off_full{background:#fde68a;color:#713f12}
+body.light .cell.type-off_half{background:#fef08a;color:#713f12}
+body.light .cell.type-off_2h{background:#fcd34d;color:#713f12}
+body.light .cell.type-off_3h{background:#fbbf24;color:#713f12}
+body.light .cell.type-off_custom{background:#f59e0b;color:#451a03}
+body.light .cell.type-leave_full{background:#bae6fd;color:#075985}
+body.light .cell.type-leave_half{background:#e0f2fe;color:#075985}
+body.light .cell.type-ot{background:#fecaca;color:#991b1b}
+body.light .cell.type-custom_add{background:#e9d5ff;color:#6b21a8}
+tfoot td{background:var(--panel2);font-weight:700;font-variant-numeric:tabular-nums}
+#tooltip{position:fixed;z-index:60;pointer-events:none;display:none;max-width:300px;background:#0a0e14;color:#e6edf3;border:1px solid var(--accent);border-radius:8px;padding:9px 11px;box-shadow:0 8px 30px #000a;font-size:12px;line-height:1.6}
+#tooltip.hidden{display:none}
+#tooltip b{color:var(--accent)}
+.modal{position:fixed;inset:0;z-index:50;background:#000a;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal.hidden{display:none}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:980px;width:100%;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px}
+.modal .row{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.modal .row label{min-width:104px;color:var(--muted)}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.modal.group .box{background:#fff;color:#111;border-color:#bbb}
+.modal.group th,.modal.group td{border-color:#999;color:#111}
+.modal.group th{background:#f2f2f2;color:#333}
+.modal.group h3{color:#111}
+.hist-item{display:flex;gap:10px;align-items:center;padding:7px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hist-item .when{color:var(--muted);font-variant-numeric:tabular-nums;min-width:150px}
+.hist-item .why{flex:1}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:80;background:#0a0e14;color:#fff;border:1px solid var(--accent);border-radius:8px;padding:9px 16px;display:none;box-shadow:0 8px 24px #0008}
+#toast.show{display:block}
+@media(max-width:700px){
+  header{padding:8px}
+  .controls{flex-direction:column;align-items:stretch}
+  .field input,.field select{width:100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗓 调休排班 · 加班统计</h1>
+  <span class="clock" id="clock"></span>
+  <span class="spacer"></span>
+  <button class="primary" id="btnGroup">群表格</button>
+  <button id="btnHist">快照/恢复</button>
+  <button id="btnUndo">撤销</button>
+  <button id="btnJson">导出JSON</button>
+  <button id="btnCsv">导出明细CSV</button>
+  <button id="btnImport">导入备份</button>
+  <button id="btnLight">白底截图</button>
+</header>
+<main>
+  <section class="panel">
+    <div class="controls">
+      <div class="field"><label>开始日期</label><input id="startDate" type="date"></div>
+      <div class="field"><label>显示天数</label><input id="days" type="number" min="1" max="180" value="32"></div>
+      <button id="btnApplyRange">应用日期</button>
+      <div class="field"><label>我是谁（只改自己）</label><select id="who"></select></div>
+      <label class="hint" style="margin:0 0 6px"><input type="checkbox" id="lockOthers" checked> 仅编辑自己</label>
+      <div class="field"><label>添加人员</label><input id="newName" type="text" placeholder="输入姓名回车添加"></div>
+      <button id="btnAdd">加人</button>
+      <button id="btnRemove">删掉选中人</button>
+      <button id="btnFromBoard">从任务台导入名单</button>
+    </div>
+    <div class="hint">
+      单元格点击即编辑：调休（全天/半天/2小时/3小时/自定义）、休假、预计加班、正常上班，可写「上午休2小时+12点上班」「第1班」等班次说明。
+      <b style="color:#fca5a5">说明：加班只统计「预计加班时间」，不包含工作日的正常加班时间。</b>
+      调休时长与加班时长会自动汇总，净结余 = 加班 − 调休。每次修改都会自动存快照，改坏了可以在「快照/恢复」里回到修改前。
+    </div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+  <div class="table-wrap" id="grid"></div>
+  <section class="panel" style="margin-top:12px">
+    <div class="hint">数据只保存在本机浏览器（localStorage），不会自动同步给别人；每个人在自己电脑上改自己的行。要汇总就导出 JSON/CSV 发出来，再导入合并。日期列上方的说明可以点击直接改。</div>
+  </section>
+</main>
+
+<div id="tooltip"></div>
+<div id="toast"></div>
+
+<div class="modal hidden" id="cellModal">
+  <div class="box" style="max-width:440px">
+    <h3 id="cellTitle">编辑排班</h3>
+    <div class="row"><label>类型</label><select id="cellType"></select></div>
+    <div class="row"><label>时长（小时）</label><input id="cellHours" type="number" min="0" step="0.5"></div>
+    <div class="row"><label>班次/说明</label><input id="cellLabel" type="text" placeholder="例：上午休2小时+12点上班 / 第1班"></div>
+    <div class="row"><label>备注</label><textarea id="cellNote" rows="2" placeholder="可选"></textarea></div>
+    <div class="hint" id="cellTip"></div>
+    <div class="actions"><button id="cellClear" class="danger">清除该格</button><button id="cellCancel">取消</button><button class="primary" id="cellSave">保存</button></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="histModal">
+  <div class="box">
+    <h3>历史快照（每次修改前自动保存，可恢复到任意版本）</h3>
+    <div id="histList"></div>
+    <div class="actions"><button id="histExport">导出快照</button><button id="histClose">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal group hidden" id="groupModal">
+  <div class="box">
+    <h3>调休 / 加班汇总表（可截图发群）</h3>
+    <div style="overflow:auto"><table id="groupTable"></table></div>
+    <div class="hint" style="color:#555">加班仅统计预计加班时间，不含工作日正常加班时间。</div>
+    <div class="actions"><button id="btnCopyTable">复制表格文本</button><button id="btnGroupClose">关闭</button></div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+"use strict";
+(function(){
+  const KEY="shift_board_v1", BOARD_KEY="video_task_board_v1";
+  const DEFAULT_NAMES=["陈礼坤","刘轩","舒磊","张瑶斌","雷盈盈","万丽玲","袁强","游志豪","张子扬","李龙凤","任谨标","张术","刘雨欣","方雪琴"];
+  const TYPES={
+    normal:{label:"正常上班",short:"—",countAs:"",hours:0,tip:"普通工作日，不计入调休/加班"},
+    off_full:{label:"调休 · 全天",short:"全调",countAs:"调休",hours:8,tip:"消耗 8 小时调休"},
+    off_half:{label:"调休 · 半天",short:"半调",countAs:"调休",hours:4,tip:"消耗 4 小时调休；可在班次里写明上午/下午"},
+    off_2h:{label:"调休 · 2小时",short:"2h调",countAs:"调休",hours:2,tip:"消耗 2 小时调休（对应上午休两小时）"},
+    off_3h:{label:"调休 · 3小时",short:"3h调",countAs:"调休",hours:3,tip:"消耗 3 小时调休"},
+    off_custom:{label:"调休 · 自定义",short:"自调",countAs:"调休",hours:1,tip:"自定义调休消耗时长"},
+    leave_full:{label:"休假 · 全天",short:"休全",countAs:"休假",hours:8,tip:"全天休假，单独统计，不计入调休消耗"},
+    leave_half:{label:"休假 · 半天",short:"休半",countAs:"休假",hours:4,tip:"半天休假，单独统计"},
+    ot:{label:"预计加班",short:"加班",countAs:"加班",hours:1,tip:"仅统计预计加班时间，不含工作日正常加班时间；班次可写第几班"},
+    custom_add:{label:"其他增加时长",short:"增",countAs:"加班",hours:1,tip:"其他应计入加班余额的时长"}
+  };
+  const $=id=>document.getElementById(id);
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const pad=n=>String(n).padStart(2,"0");
+  const dateStr=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const today=()=>dateStr(new Date());
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const h1=n=>Number(n||0).toFixed(1).replace(/\.0$/,"");
+  const toast=msg=>{ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>t.classList.remove("show"),2200); };
+
+  function fresh(){
+    return {v:1,startDate:"2026-12-01",days:32,people:DEFAULT_NAMES.map(n=>({id:uid(),name:n})),
+      myId:null,lockOthers:true,light:false,cells:{},colNotes:{},snapshots:[]};
+  }
+  function load(){
+    try{const raw=localStorage.getItem(KEY); if(!raw)return null; const s=JSON.parse(raw);
+      if(!s||!Array.isArray(s.people))return null; if(!Array.isArray(s.snapshots))s.snapshots=[];
+      if(!s.cells)s.cells={}; if(!s.colNotes)s.colNotes={}; return s;
+    }catch(e){return null;}
+  }
+  let state=load(); if(!state){state=fresh();}
+  function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast("保存失败："+e.message);} }
+  save();
+
+  function core(){const c=JSON.parse(JSON.stringify(state)); delete c.snapshots; return c;}
+  function snap(reason){
+    state.snapshots.unshift({id:uid(),ts:Date.now(),reason,data:core()});
+    state.snapshots=state.snapshots.slice(0,60);
+  }
+  function mutate(reason,fn){ snap(reason); fn(); save(); render(); }
+  function restore(id){
+    const s=state.snapshots.find(x=>x.id===id); if(!s)return;
+    snap("恢复前自动备份");
+    const snaps=state.snapshots;
+    state=JSON.parse(JSON.stringify(s.data)); state.snapshots=snaps;
+    save(); render(); toast("已恢复到该快照（原状态也已存为快照）");
+  }
+  function undo(){
+    if(!state.snapshots.length){toast("没有可撤销的修改");return;}
+    restore(state.snapshots[0].id);
+  }
+
+  function dates(){
+    const out=[]; const d=new Date(state.startDate+"T00:00:00");
+    const n=Math.max(1,Math.min(180,Number(state.days)||32));
+    for(let i=0;i<n;i++){out.push(dateStr(d)); d.setDate(d.getDate()+1);} return out;
+  }
+  const key=(pid,d)=>pid+"|"+d;
+  function person(p){
+    let ot=0,off=0,lv=0,cnt=0;
+    for(const k in state.cells){
+      if(!k.startsWith(p.id+"|"))continue;
+      const c=state.cells[k], t=TYPES[c.type]||TYPES.normal, hrs=Number(c.hours)||0;
+      if(t.countAs==="加班")ot+=hrs; else if(t.countAs==="调休")off+=hrs; else if(t.countAs==="休假")lv+=hrs;
+      cnt++;
+    }
+    return {ot,off,lv,net:ot-off,cnt};
+  }
+  function dayTotals(ds){
+    let ot=0,off=0,lv=0;
+    for(const d of ds) for(const p of state.people){
+      const c=state.cells[key(p.id,d)]; if(!c)continue;
+      const t=TYPES[c.type]||TYPES.normal, hrs=Number(c.hours)||0;
+      if(t.countAs==="加班")ot+=hrs; else if(t.countAs==="调休")off+=hrs; else if(t.countAs==="休假")lv+=hrs;
+    }
+    return {ot,off,lv,net:ot-off};
+  }
+  function canEdit(pid){ return !state.lockOthers || !state.myId || state.myId===pid; }
+  function cellText(c){
+    if(!c)return "";
+    const t=TYPES[c.type]||TYPES.normal;
+    return t.short+(c.hours&&c.type!=="normal"?"<small>"+h1(c.hours)+"h</small>":"");
+  }
+  function cellTip(name,d,c){
+    const t=TYPES[c.type]||TYPES.normal;
+    return "<b>"+esc(name)+" · "+esc(d)+"</b><br>类型："+esc(t.label)+"<br>时长："+h1(c.hours)+" 小时"+
+      (c.label?"<br>班次说明："+esc(c.label):"")+(c.note?"<br>备注："+esc(c.note):"")+
+      "<br><span style='color:#93a1b3'>"+esc(t.tip)+"</span>";
+  }
+
+  function renderStats(){
+    let ot=0,off=0,lv=0,cnt=0;
+    state.people.forEach(p=>{const s=person(p);ot+=s.ot;off+=s.off;lv+=s.lv;cnt+=s.cnt;});
+    const items=[["人数",state.people.length],["预计加班",h1(ot)+"h"],["调休消耗",h1(off)+"h"],
+      ["休假",h1(lv)+"h"],["净结余",h1(ot-off)+"h"],["已填格数",cnt],["快照数",state.snapshots.length]];
+    $("stats").innerHTML=items.map(x=>"<div class='stat'><b>"+x[1]+"</b><span>"+x[0]+"</span></div>").join("");
+  }
+  function renderGrid(){
+    const ds=dates();
+    let h="<table class='schedule'><thead><tr><th class='name-col'>人员</th>";
+    for(const d of ds){
+      const w=new Date(d+"T00:00:00").getDay();
+      const md=Number(d.slice(5,7))+"/"+Number(d.slice(8,10));
+      h+="<th class='"+(w===0||w===6?"weekend":"")+"'><div class='date-main'>"+md+"</div><div class='date-wk'>周"+"日一二三四五六"[w]+"</div>"+
+        "<button class='note-btn' data-note='"+esc(d)+"' title='点击修改班次说明'>"+esc(state.colNotes[d]||"+班次说明")+"</button></th>";
+    }
+    h+="<th class='sum-col'>加班</th><th class='sum-col'>调休</th><th class='sum-col'>休假</th><th class='sum-col'>净结余</th></tr></thead><tbody>";
+    for(const p of state.people){
+      const s=person(p);
+      h+="<tr><td class='name-col'>"+esc(p.name)+(state.myId===p.id?" ★":"")+"</td>";
+      for(const d of ds){
+        const c=state.cells[key(p.id,d)];
+        const lock=!canEdit(p.id)?" locked":"";
+        h+="<td><button class='cell type-"+(c?esc(c.type):"normal")+lock+"' data-pid='"+esc(p.id)+"' data-date='"+esc(d)+"'"+
+          (c?" data-tip='1'":"")+">"+(c?cellText(c):"—")+"</button></td>";
+      }
+      h+="<td class='sum-col'>"+h1(s.ot)+"</td><td class='sum-col'>"+h1(s.off)+"</td><td class='sum-col'>"+h1(s.lv)+"</td>"+
+         "<td class='sum-col' style='color:"+(s.net<0?"#fca5a5":"#86efac")+"'>"+h1(s.net)+"</td></tr>";
+    }
+    const tt=dayTotals(ds);
+    h+="</tbody><tfoot><tr><td class='name-col'>合计</td>";
+    for(const d of ds) h+="<td>—</td>";
+    h+="<td class='sum-col'>"+h1(tt.ot)+"</td><td class='sum-col'>"+h1(tt.off)+"</td><td class='sum-col'>"+h1(tt.lv)+"</td><td class='sum-col'>"+h1(tt.net)+"</td></tr></tfoot></table>";
+    $("grid").innerHTML=h;
+  }
+  function renderGroup(){
+    const rows=state.people.map(p=>{
+      const s=person(p);
+      const recent=Object.keys(state.cells).filter(k=>k.startsWith(p.id+"|")&&state.cells[k].type!=="normal")
+        .sort().slice(-2).map(k=>{const d=k.split("|")[1],c=state.cells[k];return d.slice(5)+(TYPES[c.type]||TYPES.normal).short;});
+      return [p.name,h1(s.ot),h1(s.off),h1(s.lv),h1(s.net),recent.join("、")||"—"];
+    });
+    $("groupTable").innerHTML="<thead><tr><th>人员</th><th>预计加班(h)</th><th>调休消耗(h)</th><th>休假(h)</th><th>净结余(h)</th><th>最近记录</th></tr></thead><tbody>"+
+      rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</tbody>";
+  }
+  function renderWho(){
+    const sel=$("who");
+    sel.innerHTML="<option value=''>（不限定，可改所有人）</option>"+state.people.map(p=>"<option value='"+esc(p.id)+"' "+(state.myId===p.id?"selected":"")+">"+esc(p.name)+"</option>").join("");
+    $("lockOthers").checked=state.lockOthers;
+  }
+  function render(){
+    document.body.classList.toggle("light",!!state.light);
+    $("btnLight").textContent=state.light?"恢复深色":"白底截图";
+    $("startDate").value=state.startDate; $("days").value=state.days;
+    renderStats(); renderGrid(); renderWho(); renderGroup();
+  }
+
+  // 单元格编辑
+  let editCell=null;
+  function openCell(pid,d){
+    const p=state.people.find(x=>x.id===pid); if(!p)return;
+    if(!canEdit(pid)){toast("当前为「仅编辑自己」，请切换到自己的名字或关闭该限制");return;}
+    editCell={pid,d};
+    const c=state.cells[key(pid,d)]||{type:"normal",hours:0,label:"",note:""};
+    $("cellTitle").textContent=p.name+" · "+d;
+    $("cellType").innerHTML=Object.keys(TYPES).map(k=>"<option value='"+k+"' "+(k===c.type?"selected":"")+">"+TYPES[k].label+"</option>").join("");
+    $("cellHours").value=c.hours||0; $("cellLabel").value=c.label||""; $("cellNote").value=c.note||"";
+    $("cellTip").textContent=TYPES[c.type].tip;
+    $("cellModal").classList.remove("hidden");
+  }
+  $("cellType").onchange=e=>{
+    const t=TYPES[e.target.value]; $("cellHours").value=t.hours; $("cellTip").textContent=t.tip;
+  };
+  $("cellCancel").onclick=()=>$("cellModal").classList.add("hidden");
+  $("cellModal").onclick=e=>{if(e.target===$("cellModal"))$("cellModal").classList.add("hidden");};
+  $("cellSave").onclick=()=>{
+    if(!editCell)return;
+    const type=$("cellType").value, hours=Math.max(0,Number($("cellHours").value)||0);
+    const p=state.people.find(x=>x.id===editCell.pid);
+    const desc=p?p.name:"某人";
+    mutate("修改 "+desc+" "+editCell.d+" → "+TYPES[type].label,()=>{
+      state.cells[key(editCell.pid,editCell.d)]={type,hours,label:$("cellLabel").value.trim(),note:$("cellNote").value.trim()};
+    });
+    $("cellModal").classList.add("hidden"); editCell=null;
+  };
+  $("cellClear").onclick=()=>{
+    if(!editCell)return;
+    const p=state.people.find(x=>x.id===editCell.pid);
+    mutate("清除 "+p.name+" "+editCell.d,()=>{delete state.cells[key(editCell.pid,editCell.d)];});
+    $("cellModal").classList.add("hidden"); editCell=null;
+  };
+  $("grid").addEventListener("click",e=>{
+    const note=e.target.closest("[data-note]");
+    if(note){
+      const d=note.dataset.note, old=state.colNotes[d]||"";
+      const v=prompt(d+" 的班次说明（例：上午休2小时+12点上班）：",old);
+      if(v!==null) mutate("修改 "+d+" 班次说明",()=>{ if(v.trim())state.colNotes[d]=v.trim(); else delete state.colNotes[d]; });
+      return;
+    }
+    const cell=e.target.closest(".cell");
+    if(cell) openCell(cell.dataset.pid,cell.dataset.date);
+  });
+
+  // 悬浮详情
+  const tip=$("tooltip");
+  $("grid").addEventListener("mouseover",e=>{
+    const b=e.target.closest(".cell[data-tip]"); if(!b)return;
+    const p=state.people.find(x=>x.id===b.dataset.pid); const c=state.cells[key(b.dataset.pid,b.dataset.date)];
+    if(!p||!c)return;
+    tip.innerHTML=cellTip(p.name,b.dataset.date,c); tip.classList.remove("hidden");
+  });
+  $("grid").addEventListener("mousemove",e=>{
+    if(tip.classList.contains("hidden"))return;
+    const w=tip.offsetWidth||260,h=tip.offsetHeight||120;
+    let x=e.clientX+16,y=e.clientY+16;
+    if(x+w>innerWidth-10)x=e.clientX-w-16;
+    if(y+h>innerHeight-10)y=Math.max(8,e.clientY-h-16);
+    tip.style.left=x+"px"; tip.style.top=y+"px";
+  });
+  $("grid").addEventListener("mouseout",e=>{
+    const b=e.target.closest(".cell[data-tip]");
+    if(b&&(!e.relatedTarget||!b.contains(e.relatedTarget)))tip.classList.add("hidden");
+  });
+
+  // 顶部操作
+  $("btnApplyRange").onclick=()=>{
+    const d=$("startDate").value, n=parseInt($("days").value,10);
+    if(!d||!Number.isInteger(n)||n<1||n>180){toast("请填写正确的开始日期和 1-180 天数");return;}
+    mutate("调整日期范围为 "+d+" 起 "+n+" 天",()=>{state.startDate=d;state.days=n;});
+  };
+  $("who").onchange=e=>mutate("切换「我是谁」",()=>{state.myId=e.target.value||null;});
+  $("lockOthers").onchange=e=>mutate("切换编辑锁",()=>{state.lockOthers=e.target.checked;});
+  function addName(){
+    const n=$("newName").value.trim(); if(!n){toast("请输入姓名");return;}
+    if(state.people.some(p=>p.name===n)){toast("这个人已存在");return;}
+    mutate("添加人员 "+n,()=>{const p={id:uid(),name:n};state.people.push(p);if(!state.myId)state.myId=p.id;});
+    $("newName").value="";
+  }
+  $("btnAdd").onclick=addName;
+  $("newName").onkeydown=e=>{if(e.key==="Enter")addName();};
+  $("btnRemove").onclick=()=>{
+    if(!state.myId){toast("请先在「我是谁」选中要删除的人");return;}
+    const p=state.people.find(x=>x.id===state.myId); if(!p)return;
+    if(!confirm("删除 "+p.name+" 及其全部排班记录？"))return;
+    mutate("删除人员 "+p.name,()=>{
+      state.people=state.people.filter(x=>x.id!==p.id);
+      Object.keys(state.cells).forEach(k=>{if(k.startsWith(p.id+"|"))delete state.cells[k];});
+      state.myId=null;
+    });
+  };
+  $("btnFromBoard").onclick=()=>{
+    let names=[];
+    try{const b=JSON.parse(localStorage.getItem(BOARD_KEY)||"null"); if(b&&Array.isArray(b.people))names=b.people.map(p=>p.name);}catch(e){}
+    if(!names.length){toast("没读到任务分配台名单：请在同一个浏览器打开过任务分配台，或用导出 JSON 导入");return;}
+    let added=0;
+    mutate("从任务分配台导入名单",()=>{
+      names.forEach(n=>{if(!state.people.some(p=>p.name===n)){state.people.push({id:uid(),name:n});added++;}});
+    });
+    toast("导入完成，新增 "+added+" 人");
+  };
+  $("btnLight").onclick=()=>mutate("切换白底截图模式",()=>{state.light=!state.light;});
+  $("btnUndo").onclick=undo;
+  document.addEventListener("keydown",e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo();}
+    if(e.key==="Escape")document.querySelectorAll(".modal:not(.hidden)").forEach(m=>m.classList.add("hidden"));
+  });
+
+  // 快照/恢复
+  $("btnHist").onclick=()=>{
+    $("histList").innerHTML=state.snapshots.length?state.snapshots.map((s,i)=>
+      "<div class='hist-item'><span class='when'>"+new Date(s.ts).toLocaleString("zh-CN")+"</span><span class='why'>"+esc(s.reason)+(i===0?"（最新）":"")+"</span>"+
+      "<button class='small' data-restore='"+esc(s.id)+"'>恢复</button></div>").join(""):"<div class='hint'>暂无快照</div>";
+    $("histModal").classList.remove("hidden");
+  };
+  $("histClose").onclick=()=>$("histModal").classList.add("hidden");
+  $("histModal").onclick=e=>{if(e.target===$("histModal"))$("histModal").classList.add("hidden");};
+  $("histList").onclick=e=>{
+    const b=e.target.closest("[data-restore]"); if(b){restore(b.dataset.restore);$("histModal").classList.add("hidden");}
+  };
+  $("histExport").onclick=()=>download("调休快照_"+today()+".json",JSON.stringify({app:"shift_board",exportedAt:new Date().toISOString(),...JSON.parse(JSON.stringify(state))},null,2));
+
+  function download(name,text){
+    const blob=new Blob([text],{type:"text/plain;charset=utf-8"}),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  $("btnJson").onclick=()=>download("调休排班备份_"+today()+".json",JSON.stringify({app:"shift_board",exportedAt:new Date().toISOString(),...JSON.parse(JSON.stringify(state))},null,2));
+  $("btnCsv").onclick=()=>{
+    const lines=["人员,日期,类型,时长(h),班次说明,备注"];
+    for(const p of state.people) for(const k in state.cells){
+      if(!k.startsWith(p.id+"|"))continue;
+      const d=k.split("|")[1],c=state.cells[k];
+      lines.push([p.name,d,(TYPES[c.type]||TYPES.normal).label,h1(c.hours),c.label||"",c.note||""].map(x=>"\""+String(x).replace(/"/g,"\"\"")+"\"").join(","));
+    }
+    download("调休加班明细_"+today()+".csv","\ufeff"+lines.join("\n"));
+  };
+  $("btnImport").onclick=()=>$("importFile").click();
+  $("importFile").onchange=e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{
+        const obj=JSON.parse(r.result);
+        if(!obj||!Array.isArray(obj.people))throw new Error("不是有效的备份文件");
+        if(!confirm("导入将覆盖当前排班数据（含快照），确定继续？"))return;
+        snap("导入前自动备份");
+        const backup=state.snapshots;
+        state=JSON.parse(JSON.stringify(obj));
+        state.snapshots=backup.concat(Array.isArray(obj.snapshots)?obj.snapshots:[]).slice(0,60);
+        save(); render(); toast("导入成功");
+      }catch(err){toast("导入失败："+err.message);}
+    };
+    r.readAsText(f,"utf-8"); e.target.value="";
+  };
+
+  // 群表格
+  $("btnGroup").onclick=()=>{renderGroup();$("groupModal").classList.remove("hidden");};
+  $("btnGroupClose").onclick=()=>$("groupModal").classList.add("hidden");
+  $("groupModal").onclick=e=>{if(e.target===$("groupModal"))$("groupModal").classList.add("hidden");};
+  $("btnCopyTable").onclick=async()=>{
+    const lines=["人员\t预计加班(h)\t调休消耗(h)\t休假(h)\t净结余(h)\t最近记录"];
+    state.people.forEach(p=>{
+      const s=person(p);
+      const recent=Object.keys(state.cells).filter(k=>k.startsWith(p.id+"|")&&state.cells[k].type!=="normal").sort().slice(-2)
+        .map(k=>k.split("|")[1].slice(5)+(TYPES[state.cells[k].type]||TYPES.normal).short);
+      lines.push([p.name,h1(s.ot),h1(s.off),h1(s.lv),h1(s.net),recent.join("、")||"—"].join("\t"));
+    });
+    const text=lines.join("\n");
+    try{await navigator.clipboard.writeText(text);toast("汇总表已复制，可粘贴到群里");}
+    catch(err){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();
+      try{document.execCommand("copy");toast("汇总表已复制");}catch(_){toast("复制失败，请手动选择");}ta.remove();}
+  };
+
+  render();
+  setInterval(()=>{$("clock").textContent=new Date().toLocaleString("zh-CN",{hour12:false});},1000);
+  window.addEventListener("storage",e=>{if(e.key===KEY){state=load()||state;render();}});
+})();
+</script>
+</body>
+</html>

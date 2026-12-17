@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频任务分配台</title>
+<style>
+:root{
+  --bg:#0e1117; --panel:#161b24; --panel2:#1c2330; --line:#2a3342;
+  --text:#e6edf3; --muted:#93a1b3; --accent:#4fb3ff;
+  --idle:#38bdf8; --work:#22c55e; --done:#eab308; --late:#ef4444;
+  --leave:#94a3b8; --compoff:#a78bfa;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-size:14px}
+img{max-width:100%;height:auto}
+button,input,select{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;padding:6px 12px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:#1d5f96;border-color:#2a7fbf;color:#fff}
+button.danger{color:#fca5a5}
+button.small{padding:3px 8px;font-size:12px}
+input,select{background:#10151d;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input[type=checkbox]{accent-color:var(--accent)}
+header{position:sticky;top:0;z-index:20;background:rgba(14,17,23,.96);border-bottom:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+header .clock{color:var(--muted);font-variant-numeric:tabular-nums}
+header .spacer{flex:1}
+main{max-width:1500px;margin:0 auto;padding:16px 18px 60px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--muted)}
+.field input,.field select{min-width:120px}
+.hint{color:var(--muted);font-size:12px;line-height:1.6;margin-top:8px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-width:96px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:16px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:12px}
+.card.idle{border-left-color:var(--idle)}
+.card.working{border-left-color:var(--work)}
+.card.leave{border-left-color:var(--leave);opacity:.72}
+.card.compoff{border-left-color:var(--compoff);opacity:.75}
+.card-head{display:flex;align-items:center;gap:8px}
+.card-head .name{font-size:16px;font-weight:700;cursor:default}
+.badge{margin-left:auto;font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid currentColor}
+.idle .badge{color:var(--idle)} .working .badge{color:var(--work)}
+.leave .badge{color:var(--leave)} .compoff .badge{color:var(--compoff)}
+.task-line{margin:10px 0 6px;color:#cbd5e1;font-weight:600}
+.progress{height:10px;background:#0a0e14;border-radius:6px;overflow:hidden}
+.bar{height:100%;background:var(--work);transition:width .5s linear}
+.bar.warn{background:var(--done)} .bar.late{background:var(--late)}
+.time-line{font-size:12px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
+.time-line.late{color:var(--late)}
+.empty-line,.leave-line,.queue-line{color:var(--muted);font-size:12px;margin-top:8px}
+.leave-line{color:#cbd5e1}
+.card button{margin-top:8px}
+.edit-box{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.edit-box input[type=text]{width:100px}
+#tooltip{position:fixed;z-index:60;pointer-events:none;display:none;max-width:320px;background:#0a0e14;border:1px solid var(--accent);border-radius:8px;padding:10px 12px;box-shadow:0 8px 30px #000a;font-size:12px;line-height:1.7;white-space:normal}
+#tooltip b{color:var(--accent)}
+#tooltip .k{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+th{background:var(--panel2);color:var(--muted);font-weight:600}
+.modal{position:fixed;inset:0;z-index:50;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal.hidden,#tooltip.hidden{display:none}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:1000px;width:100%;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.modal .row{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.modal .row label{min-width:100px;color:var(--muted)}
+/* 群表格截图模式：白底、清晰黑字 */
+.modal.group .box{background:#fff;color:#111;border-color:#bbb}
+.modal.group th,.modal.group td{border-color:#999;color:#111}
+.modal.group th{background:#f2f2f2;color:#333}
+.modal.group .box h3{color:#111}
+.footer{color:var(--muted);font-size:12px;text-align:center;padding:10px}
+@media(max-width:700px){
+  .controls{flex-direction:column;align-items:stretch}
+  .field input,.field select{width:100%}
+  .grid{grid-template-columns:1fr}
+  header{padding:10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 视频任务分配台</h1>
+  <span class="clock" id="clock"></span>
+  <span class="spacer"></span>
+  <button class="primary" id="btnGroup">群表格</button>
+  <button id="btnHistory">历史</button>
+  <button id="btnExport">导出备份</button>
+  <button id="btnImport">导入备份</button>
+  <button id="btnEdit">编辑模式：关</button>
+</header>
+<main>
+  <section class="panel">
+    <div class="controls">
+      <div class="field"><label>项目名</label><input id="project" placeholder="例如：奇境" value="奇境"></div>
+      <div class="field"><label>序号从</label><input id="codeFrom" type="number" min="0" value="72"></div>
+      <div class="field"><label>序号到</label><input id="codeTo" type="number" min="0" value="81"></div>
+      <div class="field"><label>每条预计时长</label><select id="duration">
+        <option value="0.5">0.5 小时</option>
+        <option value="1" selected>1 小时</option>
+        <option value="2">2 小时</option>
+        <option value="custom">自定义</option>
+      </select></div>
+      <div class="field" id="customWrap" style="display:none"><label>自定义小时</label><input id="customHours" type="number" min="0.1" step="0.1" value="1.5"></div>
+      <button class="primary" id="btnAssign">分配任务</button>
+      <label class="hint" style="margin:0 0 6px"><input type="checkbox" id="autoNext" checked> 完成后自动接续排队任务</label>
+    </div>
+    <div class="hint">规则：按当前在手任务数从少到多轮流分配，休假/调休人员自动跳过。例：10 条 / 8 人 → 2 人各 2 条，其余各 1 条。序号支持 31-35 等任意起止。<span id="editHint" style="display:none;color:var(--accent)"> 编辑模式已开启：卡片内可改名/删人/设置休假，下方可以加人。</span></div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+  <section class="grid" id="peopleGrid"></section>
+
+  <section class="panel" id="historyPanel">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <b>历史记录</b>
+      <select id="historyPerson"></select>
+      <span class="hint" id="historySummary" style="margin:0"></span>
+    </div>
+    <div style="overflow:auto;margin-top:10px" id="historyTable"></div>
+  </section>
+  <div class="footer">数据只保存在本机浏览器（localStorage），不会上传。建议定期点「导出备份」。</div>
+</main>
+
+<div id="tooltip"></div>
+
+<div class="modal group hidden" id="groupModal">
+  <div class="box">
+    <h3>今日任务分配表（可直接截图发群）</h3>
+    <div style="overflow:auto"><table id="groupTable"></table></div>
+    <div class="actions">
+      <button id="btnCopyTable">复制表格文本</button>
+      <button id="btnGroupClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="leaveModal">
+  <div class="box" style="max-width:460px">
+    <h3>预约休假 / 调休：<span id="leavePersonName"></span></h3>
+    <div class="row"><label>类型</label><select id="leaveType"><option value="vacation">休假</option><option value="compoff">调休</option></select></div>
+    <div class="row"><label>开始日期</label><input id="leaveStart" type="date"></div>
+    <div class="row"><label></label><span>
+      <button class="small" data-quick="tomorrow">明天</button>
+      <button class="small" data-quick="nextmon">下周一</button>
+      <button class="small" data-quick="nextfri">下周五</button>
+    </span></div>
+    <div class="row"><label>结束日期（含）</label><input id="leaveEnd" type="date"><span class="hint" style="margin:0">不填则与开始日相同</span></div>
+    <div class="row"><label></label><span class="hint" style="margin:0">到期自动生效，到结束日次日自动恢复空闲并接续排队任务。</span></div>
+    <div class="actions"><button class="primary" id="leaveSave">保存预约</button><button id="leaveCancel">取消</button></div>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+"use strict";
+(function(){
+  const KEY = "video_task_board_v1";
+  const DEFAULT_NAMES = ["陈礼坤","刘轩","舒磊","张瑶斌","雷盈盈","万丽玲","袁强","游志豪","张子扬","李龙凤","任谨标","张术","刘雨欣","方雪琴"];
+  const $ = id => document.getElementById(id);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const pad = n => String(n).padStart(2,"0");
+  const dateStr = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const today = () => dateStr(new Date());
+  const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const fmtMin = m => {
+    m = Math.round(m);
+    if(m<60) return m+" 分钟";
+    if(m%60===0) return (m/60)+" 小时";
+    return Math.floor(m/60)+" 小时 "+(m%60)+" 分钟";
+  };
+  const fmtAvg = (m, hasTasks) => !hasTasks ? "—" : m<1 ? "<1 分钟/条" : m.toFixed(1)+" 分钟/条";
+
+  function freshState(){
+    return {v:1, autoNext:true, people:DEFAULT_NAMES.map(n=>({id:uid(),name:n,active:true,leave:null,tasks:[]}))};
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return null;
+      const s = JSON.parse(raw);
+      if(!s || !Array.isArray(s.people)) return null;
+      s.people.forEach(p=>{ if(!Array.isArray(p.tasks)) p.tasks=[]; });
+      if(typeof s.autoNext !== "boolean") s.autoNext = true;
+      return s;
+    }catch(e){ return null; }
+  }
+  let state = load();
+  if(!state){ state = freshState(); save(); }
+  let editMode = false;
+  let selectedHistory = state.people[0] ? state.people[0].id : null;
+  let leaveTargetId = null;
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch(e){ alert("本地保存失败：" + e.message); }
+  }
+
+  function leaveActive(p, now){
+    if(!p.leave) return null;
+    const t = dateStr(now instanceof Date ? now : new Date(now));
+    return (t >= p.leave.start && t <= p.leave.end) ? p.leave : null;
+  }
+  function currentTask(p){ return p.tasks.find(t=>t.status==="running") || null; }
+  function queueOf(p){ return p.tasks.filter(t=>t.status==="queued"); }
+  function handCount(p){ return p.tasks.filter(t=>t.status==="running"||t.status==="queued").length; }
+  function elapsedMin(t, now){
+    const end = t.pausedTs ? Math.min(t.pausedTs, now) : now;
+    return Math.max(0, (end - t.startTs)/60000);
+  }
+  function todayDone(p){
+    const t = today();
+    return p.tasks.filter(x=>x.status==="done" && x.endTs && dateStr(new Date(x.endTs))===t);
+  }
+  function doneAverage(p, list){
+    const arr = list || p.tasks.filter(x=>x.status==="done");
+    if(!arr.length) return 0;
+    return arr.reduce((s,x)=>s+(x.actualMinutes||0),0)/arr.length;
+  }
+
+  // 休假到期/生效的自动切换；若有进行中任务则暂停/恢复计时
+  function reconcile(now){
+    let changed = false;
+    const d = new Date(now);
+    for(const p of state.people){
+      const lv = leaveActive(p, d);
+      if(lv && !lv.applied){
+        lv.applied = true;
+        const t = currentTask(p);
+        if(t && !t.pausedTs) t.pausedTs = now;
+        changed = true;
+      }else if(!lv && p.leave && p.leave.applied){
+        const t = currentTask(p);
+        if(t && t.pausedTs){ t.startTs += now - t.pausedTs; delete t.pausedTs; }
+        p.leave = null;
+        changed = true;
+      }
+    }
+    if(changed) save();
+    return changed;
+  }
+  function cancelLeave(p){
+    const now = Date.now();
+    const t = currentTask(p);
+    if(t && t.pausedTs){ t.startTs += now - t.pausedTs; delete t.pausedTs; }
+    p.leave = null;
+    save(); render();
+  }
+  function setLeaveNow(p, type){
+    const d = today();
+    p.leave = {type, start:d, end:d, applied:false};
+    save(); render();
+  }
+  function finishTask(p, t, mode){
+    const now = Date.now();
+    t.status = "done";
+    t.endTs = now;
+    t.actualMinutes = Math.round(elapsedMin(t, now)*10)/10;
+    t.mode = mode;
+    if(t.pausedTs) delete t.pausedTs;
+    if(state.autoNext && !leaveActive(p, new Date(now))){
+      const next = queueOf(p)[0];
+      if(next){ next.status="running"; next.startTs=now; }
+    }
+  }
+  function autoFinish(now){
+    let changed = false;
+    for(const p of state.people){
+      const t = currentTask(p);
+      if(t && !t.pausedTs && elapsedMin(t, now) >= t.minutes){
+        finishTask(p, t, "auto"); changed = true;
+      }
+    }
+    if(changed){ save(); render(); }
+  }
+
+  function tooltipHtml(p, now){
+    const lv = leaveActive(p, now);
+    const t = currentTask(p);
+    const td = todayDone(p);
+    const q = queueOf(p).length;
+    const status = lv ? (lv.type==="vacation"?"休假中":"调休中") : t ? "制作中" : "空闲";
+    let s = "<b>"+esc(p.name)+"</b>　<span class='k'>状态：</span>"+esc(status)+"<br>";
+    s += "<span class='k'>今日制作：</span>"+(td.length?esc(td.map(x=>x.project+" #"+x.code).join("、")):"暂无")+"<br>";
+    const totalDone = p.tasks.filter(x=>x.status==="done").length;
+    s += "<span class='k'>今日完成：</span>"+td.length+" 条";
+    s += "　<span class='k'>今日平均速度：</span>"+fmtAvg(doneAverage(p, td), td.length>0)+"<br>";
+    s += "<span class='k'>总平均速度：</span>"+fmtAvg(doneAverage(p), totalDone>0)+"<br>";
+    if(t){
+      const e = elapsedMin(t, now);
+      s += "<span class='k'>当前任务：</span>"+esc(t.project)+" #"+esc(t.code)+"<br>";
+      s += "<span class='k'>已制作：</span>"+fmtMin(e)+" / 预计 "+fmtMin(t.minutes);
+      if(t.pausedTs) s += "（休假暂停中）";
+      else if(e>t.minutes) s += "　<span style='color:#ef4444'>已超时 "+Math.round(e-t.minutes)+" 分钟</span>";
+      s += "<br>";
+    }else{
+      s += "<span class='k'>当前空闲，可领取新任务</span><br>";
+    }
+    if(q) s += "<span class='k'>排队任务：</span>"+q+" 条<br>";
+    if(p.leave){
+      s += "<span class='k'>"+(p.leave.type==="vacation"?"休假":"调休")+"安排：</span>"+esc(p.leave.start)+(p.leave.end!==p.leave.start?" ~ "+esc(p.leave.end):"")+(lv?"（生效中）":"（未开始）")+"<br>";
+    }
+    s += "<span class='k'>累计完成：</span>"+totalDone+" 条";
+    return s;
+  }
+
+  function cardHtml(p, now){
+    const lv = leaveActive(p, now);
+    const t = currentTask(p);
+    const q = queueOf(p);
+    const cls = lv ? (lv.type==="vacation"?"leave":"compoff") : t ? "working" : "idle";
+    const status = lv ? (lv.type==="vacation"?"休假中":"调休中") : t ? "制作中" : "空闲";
+    let h = "<div class='card "+cls+"' data-pid='"+esc(p.id)+"' data-tip='1'>";
+    h += "<div class='card-head'><div class='name'>"+esc(p.name)+"</div><span class='badge' id='badge-"+esc(p.id)+"'>"+status+"</span></div>";
+    if(lv) h += "<div class='leave-line'>"+(lv.type==="vacation"?"🏖 休假":"🔁 调休")+"至 "+esc(lv.end)+(lv.applied&&t?"（任务计时已暂停）":"")+"</div>";
+    if(t){
+      const e = elapsedMin(t, now);
+      const pct = Math.min(100, e/t.minutes*100);
+      const barCls = e>=t.minutes ? "late" : pct>=80 ? "warn" : "";
+      h += "<div class='task-line'>"+esc(t.project)+" · 序号 "+esc(t.code)+"</div>";
+      h += "<div class='progress'><div class='bar "+barCls+"' id='bar-"+esc(p.id)+"' style='width:"+pct.toFixed(1)+"%'></div></div>";
+      h += "<div class='time-line "+(e>t.minutes?"late":"")+"' id='time-"+esc(p.id)+"'>"+timeText(t,e)+"</div>";
+      h += "<button class='small' data-action='finish' data-pid='"+esc(p.id)+"' data-tid='"+esc(t.id)+"'>提前完成</button>";
+    }else{
+      h += "<div class='empty-line'>暂无任务，等待分配</div>";
+    }
+    if(q.length) h += "<div class='queue-line'>排队 "+q.length+" 条："+esc(q.map(x=>x.code).join("、"))+"</div>";
+    if(editMode){
+      h += "<div class='edit-box'>";
+      h += "<button class='small' data-action='rename' data-pid='"+esc(p.id)+"'>改名</button>";
+      h += "<button class='small' data-action='remove' data-pid='"+esc(p.id)+"'>删除</button>";
+      h += "<button class='small' data-action='leave-now' data-pid='"+esc(p.id)+"'>立即休假</button>";
+      h += "<button class='small' data-action='compoff-now' data-pid='"+esc(p.id)+"'>立即调休</button>";
+      h += "<button class='small' data-action='leave-plan' data-pid='"+esc(p.id)+"'>预约</button>";
+      if(p.leave) h += "<button class='small' data-action='leave-cancel' data-pid='"+esc(p.id)+"'>取消休假</button>";
+      h += "<button class='small' data-action='clear-history' data-pid='"+esc(p.id)+"'>清空历史</button>";
+      h += "<label class='hint' style='margin:0'><input type='checkbox' data-action='active' data-pid='"+esc(p.id)+"' "+(p.active?"checked":"")+"> 参与分配</label>";
+      h += "</div>";
+    }
+    h += "</div>";
+    return h;
+  }
+  function timeText(t, e){
+    if(t.pausedTs) return "已用 "+fmtMin(e)+" / 预计 "+fmtMin(t.minutes)+" · 休假暂停中";
+    if(e > t.minutes) return "已超时 "+Math.round(e-t.minutes)+" 分钟 · 预计 "+fmtMin(t.minutes)+"（可点提前完成）";
+    return "已用 "+fmtMin(e)+" / 预计 "+fmtMin(t.minutes)+" · 剩余 "+fmtMin(t.minutes-e);
+  }
+  function personStatus(p, now){
+    const lv = leaveActive(p, now);
+    if(lv) return lv.type==="vacation"?"休假":"调休";
+    const t = currentTask(p);
+    if(t) return "#"+t.code+" "+t.project;
+    if(queueOf(p).length) return "排队 "+queueOf(p).length+" 条";
+    return "空闲";
+  }
+  function renderStats(now){
+    let idle=0, working=0, leaveN=0, done=0, running=0, queue=0;
+    for(const p of state.people){
+      const lv=leaveActive(p,now);
+      if(lv) leaveN++;
+      else if(currentTask(p)) working++;
+      else idle++;
+      done += todayDone(p).length;
+      running += currentTask(p)?1:0;
+      queue += queueOf(p).length;
+    }
+    const items = [["总人数",state.people.length],["空闲",idle],["制作中",working],["休假/调休",leaveN],["今日完成",done],["进行中任务",running],["排队任务",queue]];
+    $("stats").innerHTML = items.map(x=>"<div class='stat'><b>"+x[1]+"</b><span>"+x[0]+"</span></div>").join("");
+  }
+  function renderHistory(){
+    const sel = $("historyPerson");
+    if(!state.people.some(p=>p.id===selectedHistory)) selectedHistory = state.people[0]?state.people[0].id:null;
+    sel.innerHTML = state.people.map(p=>"<option value='"+esc(p.id)+"' "+(p.id===selectedHistory?"selected":"")+">"+esc(p.name)+"</option>").join("");
+    const p = state.people.find(x=>x.id===selectedHistory);
+    if(!p){ $("historyTable").innerHTML="<div class='hint'>暂无人员</div>"; $("historySummary").textContent=""; return; }
+    const done = p.tasks.filter(x=>x.status==="done").slice().reverse();
+    $("historySummary").textContent = "累计 "+done.length+" 条 · 平均 "+fmtAvg(doneAverage(p), done.length>0);
+    $("historyTable").innerHTML = done.length
+      ? "<table><thead><tr><th>项目</th><th>序号</th><th>实际用时</th><th>完成方式</th><th>完成时间</th></tr></thead><tbody>"+
+        done.map(t=>"<tr><td>"+esc(t.project)+"</td><td>"+esc(t.code)+"</td><td>"+fmtMin(t.actualMinutes||0)+"</td><td>"+
+          (t.mode==="early"?"提前完成":t.mode==="auto"?"计时完成":"手动完成")+"</td><td>"+esc(new Date(t.endTs).toLocaleString("zh-CN"))+"</td></tr>").join("")+
+        "</tbody></table>"
+      : "<div class='hint'>暂无历史记录</div>";
+  }
+  function groupRows(now){
+    return state.people.map(p=>{
+      const t=currentTask(p), q=queueOf(p), td=todayDone(p);
+      let taskText="";
+      if(t) taskText = t.project+" #"+t.code+(q.length?"（另排队 "+q.length+" 条）":"");
+      else if(q.length) taskText = "排队："+q.map(x=>x.code).join("、");
+      return [p.name, taskText||"—", personStatus(p,now), String(td.length), fmtAvg(doneAverage(p,td), td.length>0),
+        p.leave?(p.leave.type==="vacation"?"休假":"调休")+" "+p.leave.start+(p.leave.end!==p.leave.start?"~"+p.leave.end:""):(p.active?"":"不参与分配")];
+    });
+  }
+  function renderGroup(now){
+    const rows = groupRows(now);
+    $("groupTable").innerHTML = "<thead><tr><th>人员</th><th>当前项目 / 序号</th><th>状态</th><th>今日完成</th><th>今日平均速度</th><th>备注</th></tr></thead><tbody>"+
+      rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</tbody>";
+  }
+  function render(){
+    const now = Date.now();
+    renderStats(now);
+    $("peopleGrid").innerHTML = state.people.map(p=>cardHtml(p,now)).join("") ||
+      "<div class='panel hint'>还没有人员，点右上角「编辑模式」添加。</div>";
+    if(editMode){
+      const box = document.createElement("div");
+      box.className="panel";
+      box.innerHTML = "<div class='controls'><div class='field'><label>添加人员</label><input id='newName' type='text' placeholder='输入姓名，回车添加'></div>"+
+        "<button class='primary' id='btnAdd'>添加人员</button><button id='btnDefaults'>恢复默认名单</button><button class='danger' id='btnReset'>清空全部数据</button></div>";
+      $("peopleGrid").appendChild(box);
+      $("btnAdd").onclick = addPerson;
+      $("newName").onkeydown = e => { if(e.key==="Enter") addPerson(); };
+      $("btnDefaults").onclick = () => { if(confirm("恢复默认名单？当前人员与记录会被覆盖（建议先导出备份）。")){ state=freshState(); selectedHistory=state.people[0].id; save(); render(); } };
+      $("btnReset").onclick = () => { if(confirm("确定清空全部数据？不可撤销，建议先导出备份。")){ state={v:1,autoNext:true,people:[]}; selectedHistory=null; save(); render(); } };
+    }
+    $("editHint").style.display = editMode?"inline":"none";
+    $("btnEdit").textContent = "编辑模式："+(editMode?"开":"关");
+    renderHistory();
+    renderGroup(now);
+  }
+  function addPerson(){
+    const inp=$("newName"); const name=(inp.value||"").trim();
+    if(!name){ alert("请输入姓名"); return; }
+    if(state.people.some(p=>p.name===name)){ alert("这个人已存在"); return; }
+    const p={id:uid(),name,active:true,leave:null,tasks:[]};
+    state.people.push(p); selectedHistory=p.id; save(); render();
+    $("newName").focus();
+  }
+
+  function assign(){
+    const project = ($("project").value||"").trim() || "未命名项目";
+    const from = parseInt($("codeFrom").value,10), to = parseInt($("codeTo").value,10);
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<from){ alert("请填写正确的序号范围（从 ≤ 到，且 ≥ 0）"); return; }
+    if(to-from+1>500){ alert("一次最多分配 500 条"); return; }
+    let hours = parseFloat($("duration").value);
+    if($("duration").value==="custom") hours = parseFloat($("customHours").value);
+    if(!(hours>0)){ alert("预计时长必须大于 0"); return; }
+    const now = Date.now();
+    const candidates = state.people.filter(p=>p.active && !leaveActive(p,new Date(now)));
+    if(!candidates.length){ alert("没有可分配的人员（可能都在休假或未参与分配）"); return; }
+    const used = new Set();
+    state.people.forEach(p=>p.tasks.forEach(t=>used.add(t.project+"#"+t.code)));
+    let dup=0;
+    for(let c=from;c<=to;c++) if(used.has(project+"#"+c)) dup++;
+    if(dup && !confirm("检测到 "+dup+" 个重复序号（该项目已分配过）。仍然继续？")) return;
+    candidates.sort((a,b)=>handCount(a)-handCount(b) || a.name.localeCompare(b.name,"zh"));
+    for(let c=from, i=0;c<=to;c++,i++){
+      const p = candidates[i%candidates.length];
+      const task = {id:uid(), project, code:String(c), startTs:now, minutes:hours*60, status:"queued", actualMinutes:0};
+      if(!p.tasks.some(t=>t.status==="running"||t.status==="queued")){ task.status="running"; }
+      p.tasks.push(task);
+    }
+    state.autoNext = $("autoNext").checked;
+    save(); render();
+  }
+
+  function tick(){
+    const now = Date.now(), d = new Date(now);
+    $("clock").textContent = d.toLocaleString("zh-CN",{hour12:false});
+    if(reconcile(now)) return;
+    autoFinish(now);
+    for(const p of state.people){
+      const t = currentTask(p);
+      const bar = $("bar-"+p.id), time = $("time-"+p.id);
+      if(t && bar && time){
+        const e = elapsedMin(t, now), pct = Math.min(100, e/t.minutes*100);
+        bar.style.width = pct.toFixed(1)+"%";
+        bar.className = "bar "+(e>=t.minutes?"late":pct>=80?"warn":"");
+        time.textContent = timeText(t,e);
+        time.className = "time-line "+(e>t.minutes?"late":"");
+      }
+    }
+  }
+
+  // 事件绑定
+  $("btnAssign").onclick = assign;
+  $("autoNext").onchange = e => { state.autoNext=e.target.checked; save(); };
+  $("duration").onchange = () => { $("customWrap").style.display = $("duration").value==="custom"?"flex":"none"; };
+  $("btnEdit").onclick = () => { editMode=!editMode; render(); };
+  $("btnGroup").onclick = () => { renderGroup(Date.now()); $("groupModal").classList.remove("hidden"); };
+  $("btnGroupClose").onclick = () => $("groupModal").classList.add("hidden");
+  $("groupModal").onclick = e => { if(e.target===$("groupModal")) $("groupModal").classList.add("hidden"); };
+  $("btnHistory").onclick = () => $("historyPanel").scrollIntoView({behavior:"smooth"});
+  $("historyPerson").onchange = e => { selectedHistory=e.target.value; renderHistory(); };
+  $("btnCopyTable").onclick = async () => {
+    const rows = groupRows(Date.now());
+    const tsv = ["人员\t当前项目 / 序号\t状态\t今日完成\t今日平均速度\t备注"].concat(rows.map(r=>r.join("\t"))).join("\n");
+    try{ await navigator.clipboard.writeText(tsv); alert("表格文本已复制，可直接粘贴到群里。"); }
+    catch(e){
+      const ta=document.createElement("textarea"); ta.value=tsv; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); alert("表格文本已复制。"); }catch(_){ alert("复制失败，请手动选择表格内容。"); }
+      ta.remove();
+    }
+  };
+  $("btnExport").onclick = () => {
+    const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "任务分配台备份_"+today()+".json";
+    a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $("btnImport").onclick = () => $("importFile").click();
+  $("importFile").onchange = e => {
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload = () => {
+      try{
+        const obj=JSON.parse(r.result);
+        if(!obj || !Array.isArray(obj.people)) throw new Error("格式不正确");
+        if(!confirm("导入将覆盖当前数据，确定继续？")) return;
+        state=obj; state.people.forEach(p=>{if(!Array.isArray(p.tasks))p.tasks=[];});
+        if(typeof state.autoNext!=="boolean") state.autoNext=true;
+        selectedHistory=state.people[0]?state.people[0].id:null;
+        save(); render();
+      }catch(err){ alert("导入失败："+err.message); }
+    };
+    r.readAsText(f,"utf-8"); e.target.value="";
+  };
+
+  $("peopleGrid").addEventListener("click", e => {
+    const btn=e.target.closest("button[data-action]"); if(!btn) return;
+    const p=state.people.find(x=>x.id===btn.dataset.pid); if(!p) return;
+    const a=btn.dataset.action;
+    if(a==="finish"){
+      const t=p.tasks.find(x=>x.id===btn.dataset.tid && x.status==="running");
+      if(t){ finishTask(p,t,"early"); save(); render(); }
+    }else if(a==="rename"){
+      const n=prompt("新姓名：",p.name);
+      if(n && n.trim()){ p.name=n.trim(); save(); render(); }
+    }else if(a==="remove"){
+      if(confirm("删除 "+p.name+"？其历史记录也会删除。")){ state.people=state.people.filter(x=>x.id!==p.id); save(); render(); }
+    }else if(a==="leave-now"){ setLeaveNow(p,"vacation"); }
+    else if(a==="compoff-now"){ setLeaveNow(p,"compoff"); }
+    else if(a==="leave-cancel"){ cancelLeave(p); }
+    else if(a==="clear-history"){
+      if(confirm("清空 "+p.name+" 的全部历史记录？")){ p.tasks=p.tasks.filter(t=>t.status!=="done"); save(); render(); }
+    }else if(a==="leave-plan"){
+      leaveTargetId=p.id;
+      $("leavePersonName").textContent=p.name;
+      $("leaveType").value = p.leave?p.leave.type:"vacation";
+      $("leaveStart").value = p.leave?p.leave.start:today();
+      $("leaveEnd").value = p.leave?p.leave.end:"";
+      $("leaveModal").classList.remove("hidden");
+    }
+  });
+  $("peopleGrid").addEventListener("change", e => {
+    const el=e.target;
+    if(el.dataset.action==="active"){
+      const p=state.people.find(x=>x.id===el.dataset.pid);
+      if(p){ p.active=el.checked; save(); render(); }
+    }
+  });
+
+  const tip=$("tooltip");
+  $("peopleGrid").addEventListener("mouseover", e => {
+    const card=e.target.closest("[data-tip]"); if(!card) return;
+    const p=state.people.find(x=>x.id===card.dataset.pid); if(!p) return;
+    tip.innerHTML=tooltipHtml(p,Date.now());
+    tip.classList.remove("hidden");
+  });
+  $("peopleGrid").addEventListener("mousemove", e => {
+    if(tip.classList.contains("hidden")) return;
+    const w=tip.offsetWidth||280, h=tip.offsetHeight||140;
+    let x=e.clientX+16, y=e.clientY+16;
+    if(x+w>window.innerWidth-10) x=e.clientX-w-16;
+    if(y+h>window.innerHeight-10) y=Math.max(8,e.clientY-h-16);
+    tip.style.left=x+"px"; tip.style.top=y+"px";
+  });
+  $("peopleGrid").addEventListener("mouseout", e => {
+    const card=e.target.closest("[data-tip]");
+    if(card && (!e.relatedTarget || !card.contains(e.relatedTarget))) tip.classList.add("hidden");
+  });
+
+  function addDays(base, n){ const d=new Date(base+"T00:00:00"); d.setDate(d.getDate()+n); return dateStr(d); }
+  function nextMonday(){
+    const day=new Date().getDay();
+    const delta=(8-day)%7 || 7;
+    return addDays(today(),delta);
+  }
+  function nextWeekday(dayIdx){ return addDays(nextMonday(), dayIdx-1); }
+  $("leaveModal").querySelectorAll("[data-quick]").forEach(b=>{
+    b.onclick=()=>{
+      const q=b.dataset.quick;
+      $("leaveStart").value = q==="tomorrow"?addDays(today(),1):q==="nextmon"?nextWeekday(1):nextWeekday(5);
+    };
+  });
+  $("leaveCancel").onclick=()=>$("leaveModal").classList.add("hidden");
+  $("leaveModal").onclick=e=>{ if(e.target===$("leaveModal")) $("leaveModal").classList.add("hidden"); };
+  $("leaveSave").onclick=()=>{
+    const p=state.people.find(x=>x.id===leaveTargetId); if(!p) return;
+    const s=$("leaveStart").value, e=$("leaveEnd").value||s;
+    if(!s){ alert("请选择开始日期"); return; }
+    if(e<s){ alert("结束日期不能早于开始日期"); return; }
+    const old=p.leave;
+    if(old && old.applied && currentTask(p) && currentTask(p).pausedTs){
+      const t=currentTask(p), now=Date.now();
+      t.startTs += now-t.pausedTs; delete t.pausedTs;
+    }
+    p.leave={type:$("leaveType").value,start:s,end:e,applied:false};
+    $("leaveModal").classList.add("hidden");
+    save(); render();
+  };
+
+  $("autoNext").checked = state.autoNext;
+  render();
+  tick();
+  setInterval(tick,1000);
+  window.addEventListener("storage", e => {
+    if(e.key===KEY){ state=load()||state; render(); }
+  });
+})();
+</script>
+</body>
+</html>

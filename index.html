@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频任务分配台 · 工具入口</title>
+<style>
+body{margin:0;background:#0e1117;color:#e6edf3;font-family:"Microsoft YaHei",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:50px 20px}
+h1{font-size:28px;margin:0 0 8px}
+p.sub{color:#93a1b3;margin:0 0 32px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+a.card{display:block;background:#161b24;border:1px solid #2a3342;border-radius:14px;padding:24px;color:inherit;text-decoration:none;transition:.15s}
+a.card:hover{border-color:#4fb3ff;transform:translateY(-2px)}
+a.card h2{font-size:19px;margin:0 0 10px;color:#4fb3ff}
+a.card p{color:#93a1b3;line-height:1.7;margin:0}
+footer{margin-top:36px;color:#667085;font-size:12px;line-height:1.8}
+</style>
+</head>
+<body>
+<main>
+  <h1>视频任务分配台</h1>
+  <p class="sub">两个单文件网页工具，点开即用；数据保存在本机浏览器，不会上传。</p>
+  <div class="cards">
+    <a class="card" href="任务分配台.html">
+      <h2>🎬 任务分配台</h2>
+      <p>输入项目名和序号范围，一键分给空闲的人；实时进度条、提前完成、休假预约、历史记录和群表格截图。</p>
+    </a>
+    <a class="card" href="调休排班表.html">
+      <h2>🗓 调休排班 · 加班统计</h2>
+      <p>像排班表一样逐格写调休、休假、预计加班；自动算时长和净结余，支持个人编辑锁、快照恢复与导出备份。</p>
+    </a>
+  </div>
+  <footer>
+    说明文档：制作说明.md · 调休排班表_说明.md<br>
+    注意：加班仅统计预计加班时间，不包含工作日的正常加班时间。
+  </footer>
+</main>
+</body>
+</html>
